@@ -467,7 +467,7 @@ class DataCache:
         await asyncio.gather(*futures)
         logger.info("%s , fetch_node_list_and_node_data end", asyncio.current_task())
 
-    async def format_response(self, filter_inactive: bool):
+    async def format_response(self, filter_inactive: bool, crn_hash_filter: str | None = None):
         resp: dict[str, list[Any] | datetime.datetime | None]
         crns_resp: list[dict] = []
         resp = {"last_refresh": self.node_list.fetched_at, "crns": crns_resp}
@@ -479,6 +479,8 @@ class DataCache:
                 if filter_inactive and crn["inactive_since"] is not None:
                     continue
                 crn_hash = crn["hash"]
+                if crn_hash_filter and crn_hash.lower() != crn_hash_filter.lower():
+                    continue
                 crn_info = self.crn_infos[crn_hash]
                 crn_resp = {
                     **crn,
@@ -534,9 +536,12 @@ def index() -> str:
 
 
 @app.get("/crns.json")
-async def root(filter_inactive: bool = False):
+async def root(filter_inactive: bool = False, crn: str | None = None):
     await data_cache.ensure_fresh_data()
-    response = await data_cache.format_response(filter_inactive=filter_inactive)
+    response = await data_cache.format_response(
+        filter_inactive=filter_inactive,
+        crn_hash_filter=crn,
+    )
 
     return response
 
